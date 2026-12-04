@@ -224,3 +224,6 @@ __marimo__/
 
 # Visual Studio Code
 .vscode/
+
+# Archivos de datos generados por la aplicación
+datos/*.csv
