@@ -2,8 +2,10 @@
 """Administra rutas y conserva sus datos en un archivo CSV."""
 
 import csv
+from collections.abc import Callable
 from pathlib import Path
 
+from .excepciones import ReferenciaInvalidaError
 from .ruta import Ruta
 
 
@@ -26,6 +28,7 @@ class GestorRutas:
     ]
     ruta_archivo: Path
     rutas: list[Ruta]
+    _comprobador_referencias: Callable[[str], bool] | None
 
     def __init__(
         self,
@@ -52,8 +55,29 @@ class GestorRutas:
 
         self.ruta_archivo = Path(ruta_archivo)
         self.rutas: list[Ruta] = []
+        self._comprobador_referencias = None
 
         self.cargar()
+
+    def configurar_comprobador_referencias(
+        self,
+        comprobador: Callable[[str], bool]
+    ) -> None:
+        """Configura la función que comprueba referencias de pedidos.
+
+        Args:
+            comprobador: Función que recibe una clave de ruta y devuelve
+                True si existen pedidos asociados.
+
+        Raises:
+            TypeError: Si el comprobador no es una función válida.
+        """
+        if not callable(comprobador):
+            raise TypeError(
+                "El comprobador de referencias debe ser una función."
+            )
+
+        self._comprobador_referencias = comprobador
 
     def cargar(self) -> None:
         """Carga las rutas desde el archivo CSV.
@@ -203,6 +227,8 @@ class GestorRutas:
             recibida.
             KeyError: Si no existe la ruta solicitada.
             OSError: Si falla el guardado. Se restaura la ruta anterior.
+            ReferenciaInvalidaError: Si se intenta modificar el origen o destino
+            de una ruta que tiene pedidos asociados.
         """
 
         if not isinstance(ruta_actualizada, Ruta):
@@ -217,14 +243,44 @@ class GestorRutas:
 
         for indice, ruta in enumerate(self.rutas):
             if ruta.clave == clave:
-                self.rutas[indice] = ruta_actualizada
+                if (
+                    self._comprobador_referencias is not None
+                    and (
+                        ruta_actualizada.origen != ruta.origen
+                        or ruta_actualizada.destino != ruta.destino
+                    )
+                    and self._comprobador_referencias(clave)
+                ):
+                    raise ReferenciaInvalidaError(
+                        "No se puede modificar el origen o destino "
+                        "de una ruta que tiene pedidos asociados."
+                    )
+                datos_anteriores = (
+                    ruta.origen,
+                    ruta.destino,
+                    ruta.distancia,
+                    ruta.tiempo,
+                    ruta.transportista,
+                )
+
+                ruta.origen = ruta_actualizada.origen
+                ruta.destino = ruta_actualizada.destino
+                ruta.distancia = ruta_actualizada.distancia
+                ruta.tiempo = ruta_actualizada.tiempo
+                ruta.transportista = ruta_actualizada.transportista
 
                 try:
                     self.guardar()
                 except Exception:
-                    self.rutas[indice] = ruta
-                    raise
+                    (
+                        ruta.origen,
+                        ruta.destino,
+                        ruta.distancia,
+                        ruta.tiempo,
+                        ruta.transportista,
+                    ) = datos_anteriores
 
+                    raise
                 return
 
         raise KeyError(f"No existe la ruta '{clave}'.")

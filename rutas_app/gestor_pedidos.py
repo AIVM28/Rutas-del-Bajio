@@ -80,8 +80,26 @@ class GestorPedidos:
         self.gestor_rutas = gestor_rutas
         self.ruta_archivo = Path(ruta_archivo)
         self.pedidos: list[Pedido] = []
-
+        self.gestor_rutas.configurar_comprobador_referencias(
+            self._ruta_tiene_pedidos
+        )
         self.cargar()
+
+    def _ruta_tiene_pedidos(self, clave_ruta: str) -> bool:
+        """Comprueba si existen pedidos asociados a una ruta.
+
+        Args:
+            clave_ruta: Identificador de la ruta que se desea comprobar.
+
+        Returns:
+            bool: True si existen pedidos asociados; False en caso contrario.
+        """
+        return any(
+            pedido.ruta is not None
+            and pedido.ruta.clave == clave_ruta
+            for pedido in self.pedidos
+        )
+
 
     @staticmethod
     def _normalizar_ciudad(ciudad: str) -> str:
