@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Visual Studio Code
+.vscode/
+
+# Archivos de datos generados por la aplicación
+datos/*.csv
+
+# Reportes generados por la importación de pedidos
+reportes/*.csv
