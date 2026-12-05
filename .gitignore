@@ -227,3 +227,6 @@ __marimo__/
 
 # Archivos de datos generados por la aplicación
 datos/*.csv
+
+# Reportes generados por la importación de pedidos
+reportes/*.csv
