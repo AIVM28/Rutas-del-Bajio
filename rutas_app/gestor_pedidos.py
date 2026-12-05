@@ -75,14 +75,20 @@ class GestorPedidos:
                 / "datos"
                 / "pedidos.csv"
             )
-
         self.gestor_clientes = gestor_clientes
         self.gestor_rutas = gestor_rutas
         self.ruta_archivo = Path(ruta_archivo)
-        self.pedidos: list[Pedido] = []
+
+        self.pedidos = []
+
+        self.gestor_clientes.configurar_comprobador_referencias(
+            self._cliente_tiene_pedidos
+        )
+
         self.gestor_rutas.configurar_comprobador_referencias(
             self._ruta_tiene_pedidos
         )
+
         self.cargar()
 
     def _ruta_tiene_pedidos(self, clave_ruta: str) -> bool:
@@ -97,6 +103,20 @@ class GestorPedidos:
         return any(
             pedido.ruta is not None
             and pedido.ruta.clave == clave_ruta
+            for pedido in self.pedidos
+        )
+
+    def _cliente_tiene_pedidos(self, clave_cliente: str) -> bool:
+        """Comprueba si existen pedidos asociados a un cliente.
+
+        Args:
+            clave_cliente: Identificador del cliente que se desea comprobar.
+
+        Returns:
+            bool: True si existen pedidos asociados; False en caso contrario.
+        """
+        return any(
+            pedido.cliente.clave == clave_cliente
             for pedido in self.pedidos
         )
 

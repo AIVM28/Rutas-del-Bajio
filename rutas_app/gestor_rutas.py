@@ -286,19 +286,31 @@ class GestorRutas:
         raise KeyError(f"No existe la ruta '{clave}'.")
 
     def eliminar_ruta(self, clave: str) -> None:
-        """Elimina una ruta y guarda la lista actualizada.
+        """Elimina una ruta únicamente si no tiene pedidos asociados.
 
         Args:
             clave (str): Clave de la ruta que se desea eliminar.
 
         Raises:
             KeyError: Si no existe la ruta solicitada.
+            ReferenciaInvalidaError: Si existen pedidos asociados a la ruta.
             OSError: Si falla el guardado. Se reinserta la ruta en su posición
-            original.
+                original.
         """
 
         for indice, ruta in enumerate(self.rutas):
             if ruta.clave == clave:
+
+                # Comprobar si existen pedidos asociados a esta ruta.
+                if (
+                    self._comprobador_referencias is not None
+                    and self._comprobador_referencias(clave)
+                ):
+                    raise ReferenciaInvalidaError(
+                        f"No se puede eliminar la ruta '{clave}' "
+                        "porque tiene pedidos asociados."
+                    )
+
                 eliminada = self.rutas.pop(indice)
 
                 try:
