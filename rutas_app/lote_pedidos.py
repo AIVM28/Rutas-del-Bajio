@@ -242,11 +242,18 @@ def preparar_lote(
             )
             continue
 
+        cantidad_limpia = fila_limpia["cantidad"]
+
+        if not isinstance(cantidad_limpia, int):
+            raise TypeError(
+                "La cantidad validada debe ser un número entero."
+            )
+
         pedido = Pedido(
             folio=str(fila_limpia["folio"]),
             cliente=cliente,
             producto=str(fila_limpia["producto"]),
-            cantidad=int(fila_limpia["cantidad"]),
+            cantidad=cantidad_limpia,
             origen=str(fila_limpia["origen"]),
             destino=str(fila_limpia["destino"]),
             fecha=str(fila_limpia["fecha"]),
