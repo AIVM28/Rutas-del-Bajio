@@ -2,9 +2,11 @@
 """Administra clientes y conserva sus datos en un archivo CSV."""
 
 import csv
+from collections.abc import Callable
 from pathlib import Path
 
 from .cliente import Cliente
+from .excepciones import ReferenciaInvalidaError
 
 
 class GestorClientes:
@@ -14,11 +16,13 @@ class GestorClientes:
         CAMPOS_CSV (list[str]): Columnas requeridas en el archivo de clientes.
         ruta_archivo (Path): Ubicación del archivo CSV.
         clientes (list[Cliente]): Clientes cargados en memoria.
+        _comprobador_referencias: Función para comprobar pedidos asociados.
     """
 
     CAMPOS_CSV: list[str] = ["clave", "nombre", "ciudad", "telefono"]
     ruta_archivo: Path
     clientes: list[Cliente]
+    _comprobador_referencias: Callable[[str], bool] | None
 
     def __init__(
         self,
@@ -27,12 +31,11 @@ class GestorClientes:
         """Inicializa el gestor y carga los clientes existentes.
 
         Args:
-            ruta_archivo (str | Path | None): Ubicación del CSV. Si es None,
-                se utiliza el archivo datos/clientes.csv del proyecto.
+            ruta_archivo: Ubicación del CSV. Si es None, se utiliza
+                datos/clientes.csv del proyecto.
 
         Raises:
-            ValueError: Si el encabezado, las filas o las claves no son
-            válidos.
+            ValueError: Si el encabezado, las filas o las claves no son válidos.
             OSError: Si ocurre un error al acceder al archivo.
         """
 
@@ -45,8 +48,29 @@ class GestorClientes:
 
         self.ruta_archivo = Path(ruta_archivo)
         self.clientes: list[Cliente] = []
+        self._comprobador_referencias = None
 
         self.cargar()
+
+    def configurar_comprobador_referencias(
+        self,
+        comprobador: Callable[[str], bool]
+    ) -> None:
+        """Configura la función que comprueba referencias de pedidos.
+
+        Args:
+            comprobador: Función que recibe una clave de cliente y devuelve
+                True si existen pedidos asociados.
+
+        Raises:
+            TypeError: Si el comprobador no es una función válida.
+        """
+        if not callable(comprobador):
+            raise TypeError(
+                "El comprobador de referencias debe ser una función."
+            )
+
+        self._comprobador_referencias = comprobador
 
     def cargar(self) -> None:
         """Carga los clientes desde el archivo CSV.
@@ -136,7 +160,7 @@ class GestorClientes:
         """Busca un cliente mediante su clave.
 
         Args:
-            clave (str): Identificador del cliente que se desea localizar.
+            clave: Identificador del cliente que se desea localizar.
 
         Returns:
             Cliente | None: Cliente encontrado o None si no existe.
@@ -152,13 +176,12 @@ class GestorClientes:
         """Registra un cliente nuevo y guarda los cambios.
 
         Args:
-            cliente (Cliente): Cliente que se desea incorporar.
+            cliente: Cliente que se desea incorporar.
 
         Raises:
             TypeError: Si el objeto recibido no es una instancia de Cliente.
             ValueError: Si ya existe un cliente con la misma clave.
-            OSError: Si falla la escritura del archivo CSV. La lista en memoria
-                se revierte antes de propagar el error.
+            OSError: Si falla la escritura del CSV. La lista se revierte.
         """
 
         if not isinstance(cliente, Cliente):
@@ -187,14 +210,13 @@ class GestorClientes:
         """Actualiza los datos de un cliente sin modificar su clave.
 
         Args:
-            clave (str): Clave del cliente que se actualizará.
-            cliente_actualizado (Cliente): Nueva información del cliente.
+            clave: Clave del cliente que se actualizará.
+            cliente_actualizado: Nueva información del cliente.
 
         Raises:
             ValueError: Si la clave del objeto actualizado no coincide.
             KeyError: Si no existe el cliente solicitado.
-            OSError: Si falla el guardado. En ese caso se restaura el objeto
-            anterior.
+            OSError: Si falla el guardado. Se restaura el objeto anterior.
         """
 
         if cliente_actualizado.clave != clave:
@@ -217,19 +239,30 @@ class GestorClientes:
         raise KeyError(f"No existe el cliente '{clave}'.")
 
     def eliminar_cliente(self, clave: str) -> None:
-        """Elimina un cliente y guarda la lista actualizada.
+        """Elimina un cliente si no tiene pedidos asociados.
 
         Args:
-            clave (str): Clave del cliente que se desea eliminar.
+            clave: Clave del cliente que se desea eliminar.
 
         Raises:
             KeyError: Si no existe el cliente solicitado.
-            OSError: Si falla el guardado. En ese caso se reinserta el cliente
+            ReferenciaInvalidaError: Si existen pedidos asociados al cliente.
+            OSError: Si falla el guardado. Se reinserta el cliente
                 en su posición original.
         """
 
         for indice, cliente in enumerate(self.clientes):
             if cliente.clave == clave:
+
+                if (
+                    self._comprobador_referencias is not None
+                    and self._comprobador_referencias(clave)
+                ):
+                    raise ReferenciaInvalidaError(
+                        "No se puede eliminar el cliente "
+                        f"'{clave}' porque tiene pedidos asociados."
+                    )
+
                 eliminado = self.clientes.pop(indice)
 
                 try:
