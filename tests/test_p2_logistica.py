@@ -7,6 +7,7 @@ from rutas_app.excepciones import (
     TransicionInvalidaError,
 )
 from rutas_app.pedido import Pedido
+from rutas_app.ruta import Ruta
 
 
 @pytest.mark.parametrize("cantidad_invalida", [0, -1, True])
@@ -70,3 +71,36 @@ def test_transicion_estados_pedido_invalida(gestores_p2):
     gestor_pedidos.cancelar_pedido("PED-0101")
     with pytest.raises(TransicionInvalidaError):
         gestor_pedidos.cambiar_estado("PED-0101", "en_transito")
+
+
+def test_p2_rn12_no_permite_eliminar_cliente_con_pedidos(gestores_p2):
+    """P2-RN-12: No permitir eliminar clientes con pedidos asociados."""
+    gestor_clientes, _, _ = gestores_p2
+    with pytest.raises(ReferenciaInvalidaError):
+        gestor_clientes.eliminar_cliente("CLI-01")
+
+
+def test_p2_rn13_no_permite_eliminar_ruta_con_pedidos(gestores_p2):
+    """P2-RN-13: No permitir eliminar rutas con pedidos asociados."""
+    _, gestor_rutas, gestor_pedidos = gestores_p2
+    gestor_pedidos.asignar_ruta("PED-0101", "RUT-01")
+    with pytest.raises(ReferenciaInvalidaError):
+        gestor_rutas.eliminar_ruta("RUT-01")
+
+
+def test_p2_rn14_no_permite_cambiar_origen_o_destino_ruta_con_pedidos(gestores_p2):
+    """P2-RN-14: No permitir modificar origen/destino de ruta con pedidos."""
+    _, gestor_rutas, gestor_pedidos = gestores_p2
+    gestor_pedidos.asignar_ruta("PED-0101", "RUT-01")
+    ruta_modificada = Ruta("RUT-01", "Irapuato", "Guanajuato", 95.0, 80, "Rutas del Bajío")
+    with pytest.raises(ReferenciaInvalidaError):
+        gestor_rutas.actualizar_ruta("RUT-01", ruta_modificada)
+
+
+def test_p2_rn14_permite_actualizar_distancia_ruta_con_pedidos(gestores_p2):
+    """P2-RN-14 (partición válida): permite actualizar otros atributos si origen/destino no cambian."""
+    _, gestor_rutas, gestor_pedidos = gestores_p2
+    gestor_pedidos.asignar_ruta("PED-0101", "RUT-01")
+    ruta_modificada = Ruta("RUT-01", "Celaya", "Guanajuato", 102.5, 85, "Rutas del Bajío")
+    gestor_rutas.actualizar_ruta("RUT-01", ruta_modificada)
+    assert gestor_rutas.buscar_ruta("RUT-01").distancia == 102.5
