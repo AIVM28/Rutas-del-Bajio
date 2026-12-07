@@ -230,3 +230,6 @@ datos/*.csv
 
 # Reportes generados por la importación de pedidos
 reportes/*.csv
+
+# Directorio de datos generado para demostraciones
+datos_demo/
